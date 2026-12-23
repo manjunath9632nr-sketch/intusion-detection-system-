@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SecureNet IDS v3 | Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <span class="diamond">◆</span>
+            <div>
+                <h2>SecureNet IDS</h2>
+                <p>Sign in to your security dashboard</p>
+            </div>
+        </div>
+        {% if error %}
+        <div class="alert-error">{{ error }}</div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" value="admin" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" value="admin123" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+        </form>
+        <p class="auth-footer">New user? <a href="{{ url_for('register') }}">Create account</a></p>
+        <p class="auth-hint">Default demo login: <code>admin</code> / <code>admin123</code></p>
+    </div>
+</body>
+</html>

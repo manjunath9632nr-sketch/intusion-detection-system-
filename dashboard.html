@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureNet IDS v3 Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="shell">
+        <aside class="sidebar">
+            <div class="brand-box">
+                <div class="brand-title"><span class="diamond">◆</span> SecureNet</div>
+                <div class="brand-sub">IDS PLATFORM V3</div>
+            </div>
+
+            <nav class="side-nav">
+                <button class="nav-item active" data-section="dashboard">⊞ Dashboard</button>
+                <button class="nav-item" data-section="detect">◎ Detect Traffic</button>
+                <button class="nav-item" data-section="history">▤ History</button>
+                <button class="nav-item" data-section="analytics">◔ Analytics</button>
+                <button class="nav-item" data-section="train">⚙ Train Model</button>
+                <button class="nav-item" data-section="live">◉ Live Monitor <span class="live-tag">REAL</span></button>
+                <button class="nav-item" data-section="incidents">⚑ Incidents</button>
+                <a class="nav-item link-item" href="{{ url_for('export_csv') }}">⬇ Export CSV</a>
+                <a class="nav-item link-item" href="{{ url_for('export_pdf') }}">▣ PDF Report</a>
+                <button class="nav-item" data-section="about">ⓘ About Project</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-chip">Signed in: <strong>{{ user }}</strong> ({{ role }})</div>
+                <a href="{{ url_for('logout') }}" class="logout-link">Sign out</a>
+                <div class="env-badge">● Real OS telemetry + SQLite</div>
+            </div>
+        </aside>
+
+        <main class="content">
+            <section id="sec-dashboard" class="section active">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">SECURITY OPERATIONS OVERVIEW</div>
+                        <h1>Security Dashboard</h1>
+                    </div>
+                    <button class="btn btn-primary" onclick="switchSection('live')">+ Open Real Live Monitor</button>
+                </div>
+
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-label">MODEL ACCURACY</div>
+                        <div class="stat-val accent">{{ model_accuracy }}%</div>
+                        <div class="stat-meta">Random Forest Classifier</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TOTAL SCANS</div>
+                        <div class="stat-val" id="dash-total-scans">{{ total_scans }}</div>
+                        <div class="stat-meta">Persisted in SQLite</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">THREATS DETECTED</div>
+                        <div class="stat-val danger" id="dash-total-threats">{{ total_threats }}</div>
+                        <div class="stat-meta">Incidents tracked</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>Recent Detections</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>TIME</th>
+                                    <th>SCAN ID</th>
+                                    <th>SOURCE</th>
+                                    <th>DESTINATION</th>
+                                    <th>CLASSIFICATION</th>
+                                    <th>CONFIDENCE</th>
+                                    <th>SEVERITY</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dash-recent-body">
+                                {% for r in recent_scans %}
+                                <tr>
+                                    <td class="mono">{{ r.timestamp }}</td>
+                                    <td class="mono">{{ r.scan_id }}</td>
+                                    <td class="mono">{{ r.src_ip }}</td>
+                                    <td class="mono">{{ r.dst_ip }}</td>
+                                    <td>{{ r.prediction }}</td>
+                                    <td class="mono">{{ r.confidence }}%</td>
+                                    <td>{{ r.severity }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-detect" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">FLOW CLASSIFICATION</div>
+                        <h1>Detect Traffic</h1>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="panel">
+                        <h3>Single Flow Classifier</h3>
+                        <form id="detectForm" class="grid-form">
+                            <div class="form-group"><label>Source IP</label><input type="text" name="src_ip" value="45.33.32.156"></div>
+                            <div class="form-group"><label>Destination IP</label><input type="text" name="dst_ip" value="192.168.1.10"></div>
+                            <div class="form-group"><label>Duration (s)</label><input type="number" step="0.01" name="duration" value="0.5"></div>
+                            <div class="form-group">
+                                <label>Protocol</label>
+                                <select name="protocol_type">
+                                    <option value="0">TCP (0)</option>
+                                    <option value="1">UDP (1)</option>
+                                    <option value="2">ICMP (2)</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Src Bytes</label><input type="number" name="src_bytes" value="54000"></div>
+                            <div class="form-group"><label>Dst Bytes</label><input type="number" name="dst_bytes" value="120"></div>
+                            <div class="form-group"><label>Count</label><input type="number" name="count" value="320"></div>
+                            <div class="form-group"><label>Srv Count</label><input type="number" name="srv_count" value="310"></div>
+                            <div class="form-group"><label>SYN Error Rate</label><input type="number" step="0.01" name="serror_rate" value="0.92"></div>
+                            <div class="form-group"><label>REJ Error Rate</label><input type="number" step="0.01" name="rerror_rate" value="0.02"></div>
+                            <div class="form-group"><label>Same Srv Rate</label><input type="number" step="0.01" name="same_srv_rate" value="0.98"></div>
+                            <div class="form-group"><label>Dst Host Count</label><input type="number" name="dst_host_count" value="240"></div>
+                            <div class="full-span">
+                                <button type="submit" class="btn btn-primary">Classify Flow</button>
+                            </div>
+                        </form>
+                        <div id="detectResult" class="result-box"></div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Batch CSV Upload</h3>
+                        <p class="muted">Upload a CSV containing the 10 network flow columns to run batch ML inference.</p>
+                        <form id="csvForm">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-secondary" style="margin-top:12px;">Run Batch CSV Scan</button>
+                        </form>
+                        <div id="csvResult" class="result-box"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-history" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">AUDIT LOG</div>
+                        <h1>Scan History</h1>
+                    </div>
+                    <button class="btn btn-secondary" onclick="loadHistory()">Refresh History</button>
+                </div>
+                <div class="panel">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>SCAN ID</th>
+                                    <th>TIMESTAMP</th>
+                                    <th>SOURCE MODE</th>
+                                    <th>SRC IP</th>
+                                    <th>DST IP</th>
+                                    <th>PROTO</th>
+                                    <th>CLASSIFICATION</th>
+                                    <th>CONFIDENCE</th>
+                                    <th>SEVERITY</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-analytics" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">THREAT TELEMETRY</div>
+                        <h1>Analytics</h1>
+                    </div>
+                    <button class="btn btn-secondary" onclick="loadAnalytics()">Refresh Charts</button>
+                </div>
+                <div class="two-col">
+                    <div class="panel chart-box">
+                        <h3>Detections by Class</h3>
+                        <canvas id="attackChart"></canvas>
+                    </div>
+                    <div class="panel chart-box">
+                        <h3>Detections by Protocol</h3>
+                        <canvas id="protocolChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-train" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">ML PIPELINE</div>
+                        <h1>Train Model</h1>
+                    </div>
+                </div>
+                <div class="panel" style="max-width:540px;">
+                    <h3>Retrain Random Forest Classifier</h3>
+                    <form id="trainForm" class="grid-form">
+                        <div class="form-group">
+                            <label>Training Samples</label>
+                            <input type="number" name="samples" value="6000" min="1000" max="50000">
+                        </div>
+                        <div class="form-group">
+                            <label>Estimators (Trees)</label>
+                            <input type="number" name="n_estimators" value="150" min="20" max="500">
+                        </div>
+                        <div class="full-span">
+                            <button type="submit" class="btn btn-primary">Train & Save Model</button>
+                        </div>
+                    </form>
+                    <div id="trainResult" class="result-box"></div>
+                </div>
+            </section>
+
+            <section id="sec-live" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">REAL OS SOCKET & INTERFACE TELEMETRY</div>
+                        <h1>Live Monitor</h1>
+                    </div>
+                    <div class="live-controls">
+                        <select id="nicSelect" class="select-dark">
+                            <option value="ALL">All Interfaces</option>
+                        </select>
+                        <label class="toggle-label">
+                            <input type="checkbox" id="persistCheckbox" checked> Save to DB
+                        </label>
+                        <button id="liveToggleBtn" class="btn btn-primary">▶ Start Real Monitor</button>
+                    </div>
+                </div>
+
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-label">ACTIVE OS SOCKETS</div>
+                        <div class="stat-val accent" id="live-sockets">0</div>
+                        <div class="stat-meta">Live kernel socket table</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">REAL TX THROUGHPUT</div>
+                        <div class="stat-val" id="live-tx">0 B/s</div>
+                        <div class="stat-meta">Outbound bytes/sec</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">REAL RX THROUGHPUT</div>
+                        <div class="stat-val" id="live-rx">0 B/s</div>
+                        <div class="stat-meta">Inbound bytes/sec</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>Network Interfaces (psutil)</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>INTERFACE</th>
+                                    <th>IPv4</th>
+                                    <th>STATE</th>
+                                    <th>BYTES SENT</th>
+                                    <th>BYTES RECV</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nic-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel" style="margin-top:18px;">
+                    <h3>Real Captured Flows & ML Classification</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>TIME</th>
+                                    <th>LOCAL (SRC)</th>
+                                    <th>REMOTE (DST)</th>
+                                    <th>PROTO</th>
+                                    <th>SOCKET STATE</th>
+                                    <th>PID</th>
+                                    <th>ML VERDICT</th>
+                                    <th>CONFIDENCE</th>
+                                </tr>
+                            </thead>
+                            <tbody id="real-flows-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-incidents" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">THREAT RESPONSE &amp; INVESTIGATION</div>
+                        <h1>Incidents</h1>
+                    </div>
+                    <button class="btn btn-secondary" onclick="loadIncidents()">Refresh Incidents</button>
+                </div>
+
+                <div class="panel filter-bar">
+                    <div class="filter-group">
+                        <label>Date</label>
+                        <input type="date" id="incFilterDate">
+                    </div>
+                    <div class="filter-group">
+                        <label>From Time</label>
+                        <input type="time" id="incFilterFrom" step="1">
+                    </div>
+                    <div class="filter-group">
+                        <label>To Time</label>
+                        <input type="time" id="incFilterTo" step="1">
+                    </div>
+                    <div class="filter-group filter-grow">
+                        <label>Search (Scan ID / IP / Threat)</label>
+                        <input type="text" id="incFilterQuery" placeholder="e.g. SCN-756254 or 192.168">
+                    </div>
+                    <div class="filter-actions">
+                        <button class="btn btn-primary" onclick="loadIncidents()">Apply Filter</button>
+                        <button class="btn btn-secondary" onclick="clearIncidentFilters()">Clear</button>
+                    </div>
+                </div>
+
+                <div class="panel" style="margin-top:14px;">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>SCAN ID</th>
+                                    <th>TIME</th>
+                                    <th>SRC IP</th>
+                                    <th>THREAT TYPE</th>
+                                    <th>SEVERITY</th>
+                                    <th>STATUS</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="incidents-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-about" class="section">
+                <div class="page-head">
+                    <div>
+                        <div class="kicker">DOCUMENTATION</div>
+                        <h1>About Project</h1>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>SecureNet IDS v3 Platform</h3>
+                    <p class="muted">Includes real OS network telemetry (<code>psutil</code>), Random Forest inference, SQLite incident logging, an Incident Investigation Modal (<strong>View Details</strong> with editable investigation notes), and <strong>date/time range search</strong> above the Incidents table.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Incident Details Modal -->
+    <div id="incidentModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-head">
+                <div>
+                    <div class="kicker">INCIDENT INVESTIGATION</div>
+                    <h2 id="modal-scan-id">Incident Details</h2>
+                    <div id="modal-sub" class="mono muted"></div>
+                </div>
+                <button class="modal-close" onclick="closeIncidentModal()">×</button>
+            </div>
+
+            <div class="modal-badges">
+                <span id="modal-severity-badge" class="badge-threat">High</span>
+                <span id="modal-status-badge" class="badge-normal">Open</span>
+            </div>
+
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-label">1. Detection Time</span><span id="det-time" class="mono"></span></div>
+                <div class="detail-item"><span class="detail-label">2. Source IP &amp; Port</span><span id="det-src" class="mono"></span></div>
+                <div class="detail-item"><span class="detail-label">3. Destination IP &amp; Port</span><span id="det-dst" class="mono"></span></div>
+                <div class="detail-item"><span class="detail-label">4. Threat Type</span><span id="det-threat"></span></div>
+                <div class="detail-item"><span class="detail-label">5. Severity Level</span><span id="det-severity"></span></div>
+                <div class="detail-item"><span class="detail-label">6. ML Prediction &amp; Confidence</span><span id="det-ml" class="mono"></span></div>
+                <div class="detail-item full-span"><span class="detail-label">7. Network Connection Info</span><span id="det-net" class="mono"></span></div>
+            </div>
+
+            <div class="form-group" style="margin-top:14px;">
+                <label>8. Investigation Notes</label>
+                <textarea id="modal-notes" rows="4" placeholder="Write analyst findings, root cause, or actions taken..."></textarea>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeIncidentModal()">Close</button>
+                <button class="btn btn-primary" onclick="saveIncidentNotes()">Save Notes</button>
+                <button class="btn btn-ok" onclick="resolveFromModal()">Mark Resolved</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
