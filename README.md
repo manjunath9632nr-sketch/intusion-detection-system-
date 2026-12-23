@@ -86,3 +86,16 @@ Student | Aspiring Software Developer
 ---
 
 ⭐ If you find this project interesting, feel free to explore the repository!
+## 📸 Project Screenshots
+
+### Login Page
+![Login Page](screenshots/login.png)
+
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### Detection Result
+![Detection Result](screenshots/detection-result.png)
+
+### Incident Details
+![Incident Details](screenshots/incident-details.png)
